@@ -15,10 +15,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 
 class PlaybackService : MediaSessionService() {
+    companion object {
+        private var instance: PlaybackService? = null
+        fun getInstance(): PlaybackService? = instance
+    }
+
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
     private lateinit var preferences: PlaybackPreferences
@@ -46,6 +55,7 @@ class PlaybackService : MediaSessionService() {
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        instance = this
         preferences = PlaybackPreferences(applicationContext)
         createNotificationChannel()
         
@@ -109,6 +119,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        instance = null
         stopProgressTracking()
         player?.removeListener(playerListener)
         player?.release()
@@ -134,6 +145,32 @@ class PlaybackService : MediaSessionService() {
             }
             val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
+        }
+    }
+
+    private val _sleepTimerText = MutableStateFlow("Off")
+    val sleepTimerText: StateFlow<String> = _sleepTimerText.asStateFlow()
+
+    private var sleepTimerJob: Job? = null
+
+    fun setSleepTimer(minutes: Int) {
+        sleepTimerJob?.cancel()
+        if (minutes <= 0) {
+            _sleepTimerText.value = "Off"
+            return
+        }
+
+        sleepTimerJob = serviceScope.launch {
+            var totalSeconds = minutes * 60
+            while (totalSeconds > 0) {
+                val mins = totalSeconds / 60
+                val secs = totalSeconds % 60
+                _sleepTimerText.value = String.format(Locale.US, "%02d:%02d", mins, secs)
+                delay(1000.milliseconds)
+                totalSeconds--
+            }
+            _sleepTimerText.value = "Off"
+            player?.pause()
         }
     }
 }
