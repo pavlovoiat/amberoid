@@ -17,12 +17,11 @@ import com.pavo.amberoid.data.repository.AudioRepository
 import com.pavo.amberoid.viewmodel.module.ArtworkThemeManager
 import com.pavo.amberoid.viewmodel.module.MediaConnectionManager
 import com.pavo.amberoid.viewmodel.module.PlayerControlManager
+import com.pavo.amberoid.viewmodel.module.SleepTimerManager
 import com.pavo.amberoid.viewmodel.module.SongSortManager
 import com.pavo.amberoid.viewmodel.module.VolumeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,8 +34,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
-import kotlin.time.Duration.Companion.milliseconds
 
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -50,6 +47,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    private val sleepTimerManager = SleepTimerManager(viewModelScope)
+    val sleepTimerText: StateFlow<String> = sleepTimerManager.sleepTimerText
+
+    fun setSleepTimer(minutes: Int) {
+        sleepTimerManager.setSleepTimer(minutes)
+    }
 
     private val mediaConnectionManager = MediaConnectionManager(
         appContext,
@@ -146,7 +149,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 mediaConnectionManager.controllerFlow
             ) { songList, controller ->
                 songList to controller
-            }.collectLatest { (songList, controller) ->
+            }.collectLatest { [songList, controller] ->
                 if (songList.isNotEmpty() && controller != null) {
                     if (!isStateRestored) {
                         if (controller.mediaItemCount == 0) {
@@ -268,32 +271,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 allSwatches = emptyList()
             )
         )
-
-    private val _sleepTimerText = MutableStateFlow("Off")
-    val sleepTimerText: StateFlow<String> = _sleepTimerText.asStateFlow()
-
-    private var sleepTimerJob: Job? = null
-
-    fun setSleepTimer(minutes: Int) {
-        sleepTimerJob?.cancel()
-        if (minutes <= 0) {
-            _sleepTimerText.value = "Off"
-            return
-        }
-
-        sleepTimerJob = viewModelScope.launch {
-            var totalSeconds = minutes * 60
-            while (totalSeconds > 0) {
-                val mins = totalSeconds / 60
-                val secs = totalSeconds % 60
-                _sleepTimerText.value = String.format(Locale.US, "%02d:%02d", mins, secs)
-                delay(1000.milliseconds)
-                totalSeconds--
-            }
-            _sleepTimerText.value = "Off"
-            mediaConnectionManager.getController()?.pause()
-        }
-    }
 
     fun loadSongs() {
         if (_uiState.value.songs.isNotEmpty()) return
