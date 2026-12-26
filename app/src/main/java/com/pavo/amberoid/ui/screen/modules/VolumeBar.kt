@@ -3,7 +3,6 @@ package com.pavo.amberoid.ui.screen.modules
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,7 +35,6 @@ fun VolumeDown(
     ) {
         Text(
             text = "\uDB81\uDD80",
-
             color = iconColor,
             fontFamily = NerdFont
         )
@@ -61,7 +59,6 @@ fun VolumeUp(
     ) {
         Text(
             text = "\uDB81\uDD7E",
-
             color = iconColor,
             fontFamily = NerdFont
         )
@@ -79,19 +76,11 @@ fun VolumeBar(
         value = volume,
         onValueChange = onVolumeChange,
         valueRange = 0f..1f,
-        thumb = { sliderState -> Box(Modifier.size(0.dp)) },
-        track = {sliderState ->
-            SliderDefaults.Track(
-                sliderState = sliderState,
-                modifier = Modifier.height(16.dp),
-                thumbTrackGapSize = 0.dp,
-                trackInsideCornerSize = 2.dp,
-                colors = SliderDefaults.colors(
-                    activeTrackColor = color,
-                    inactiveTrackColor = color.copy(alpha = 0.3f)
-                )
-            )
-        },
+        colors = SliderDefaults.colors(
+            activeTrackColor = color,
+            inactiveTrackColor = color.copy(alpha = 0.3f),
+            thumbColor = color
+        ),
         modifier = Modifier.width(200.dp)
     )
 }
